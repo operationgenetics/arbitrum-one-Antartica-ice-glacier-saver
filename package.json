@@ -1,0 +1,17 @@
+{
+  "name": "obscura-antarctica-dao",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Obscura Antarctica Ice Glacier Saver DAO - Arbitrum One deployment helper",
+  "scripts": {
+    "build": "forge build",
+    "test": "forge test -vv",
+    "deploy": "node deploy.js"
+  },
+  "dependencies": {
+    "@walletconnect/ethereum-provider": "^2.21.8",
+    "ethers": "^6.15.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}

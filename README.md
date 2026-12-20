@@ -57,13 +57,23 @@ No env vars, no constructor parameters, no manual address entry at deploy time.
 - Per-project tranche timeouts enforce paced releases until project completion.
 - Proposals must pass governance before robot-authorized execution.
 
+## Deploy with WalletConnect (Node script)
+
+```bash
+npm install
+forge build
+WC_PROJECT_ID=<your_reown_project_id> node deploy.js
+```
+
+Scan the QR code in MetaMask (Arbitrum One / chain 42161) and approve. The script uses the Foundry artifact at `out/ObscuraAntarcticaDAO.sol/ObscuraAntarcticaDAO.json` and deploys with **no constructor args**.
+
 ## Post-deploy operator flow (MetaMask/WalletConnect)
 
 1. Deploy `ObscuraAntarcticaDAO.sol` (no args).
-2. From `ROBOT_ADMIN` (`0xaF570...`), call `setupRoomieRobotAndLock(...)` with initial placeholder/public key info (can be done immediately after deploy).
-3. When Roomie robot + MCU hardware is received, call `updateRobotInfo(...)` from `ROBOT_ADMIN` with the real robot PQC public key (biometrics remain on MCU only).
-4. Verify config and signature verification off-chain/on-chain.
-5. Call `revokeUpdatePermission()` from `ROBOT_ADMIN` to make configuration immutable forever.
+2. From `ROBOT_ADMIN` (`0xaF570ce3b32D765b1236635B0f541a7487A1fB8e`), call `setupRoomieRobotAndLock(pqcPublicKey, robotHardwareId, mcuAttestationHash)` immediately after deploy (placeholder values are fine until hardware arrives).
+3. When Roomie robot + MCU hardware is received, call `updateRobotInfo(pqcPublicKey, robotHardwareId, mcuAttestationHash)` from `ROBOT_ADMIN` with the real robot PQC public key (biometrics remain on MCU only).
+4. Verify `verifyRobotSignature(...)` / proposal execution flow as expected.
+5. Call `revokeUpdatePermission()` from `ROBOT_ADMIN` to make configuration immutable forever (irreversible).
 
 ## Build / test
 
