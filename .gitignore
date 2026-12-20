@@ -4,3 +4,6 @@ broadcast/
 node_modules/
 .env
 /tmp/
+# local deploy artifacts
+deploy-qr.png
+package-lock.json
