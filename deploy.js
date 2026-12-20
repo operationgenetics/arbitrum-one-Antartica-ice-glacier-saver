@@ -12,6 +12,7 @@
 import { ethers } from "ethers";
 import { EthereumProvider } from "@walletconnect/ethereum-provider";
 import QRCode from "qrcode-terminal";
+import QRCodeImage from "qrcode";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -88,11 +89,14 @@ async function main() {
     },
   });
 
-  wcProvider.on("display_uri", (uri) => {
+  wcProvider.on("display_uri", async (uri) => {
     console.log("\n==================================================================");
     console.log("SCAN THIS QR CODE IN METAMASK MOBILE (Arbitrum One / Chain ID 42161)");
     console.log("==================================================================\n");
     QRCode.generate(uri, { small: true }, (qr) => console.log(qr));
+    const qrPath = path.join(__dirname, "deploy-qr.png");
+    await QRCodeImage.toFile(qrPath, uri, { width: 512, margin: 2 });
+    console.log("QR image saved to:", qrPath);
     console.log("\nDirect WalletConnect URI:\n" + uri + "\n");
   });
 
