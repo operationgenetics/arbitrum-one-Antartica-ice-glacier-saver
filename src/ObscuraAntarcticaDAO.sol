@@ -639,22 +639,34 @@ contract ObscuraAntarcticaDAO {
         }
 
         // Fallback: deployed PqchotsVerifier (0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588, Arbitrum One).
-        // On-chain selector 0x524575e3 has shape (bytes,bytes32,bytes) -> uint256 status code.
-        // Observed constants on verifier: OK()=0, 0xba9276b9=1, ERR_MERKLE()=2 => 0 means valid.
-        // Arg order is not published; try both plausible mappings.
+        // On-chain bytecode (cast selectors/disasm): 0x524575e3 takes (uint256[],uint256,uint256[])
+        // and returns a uint256 status code. Observed constants: OK()=0, 0xba9276b9=1, ERR_MERKLE()=2.
+        // Signature/publicKey bytes are passed as 32-byte word arrays for this verifier.
+        // Arg order is not published; try plausible mappings and accept only explicit OK (0).
+        uint256[] memory sigArr = _bytesToUint256Array(signature);
+        uint256[] memory pkArr = _bytesToUint256Array(pk);
+        if (sigArr.length > 0 && pkArr.length > 0) {
+            (ok, ret) = PQC_WOTS_VERIFIER.staticcall(
+                abi.encodeWithSelector(bytes4(0x524575e3), sigArr, uint256(digest), pkArr)
+            );
+            if (_isOkStatus(ok, ret)) return true;
+
+            (ok, ret) = PQC_WOTS_VERIFIER.staticcall(
+                abi.encodeWithSelector(bytes4(0x524575e3), pkArr, uint256(digest), sigArr)
+            );
+            if (_isOkStatus(ok, ret)) return true;
+        }
+
+        // Fallback: same selector with raw bytes encoding (bytes,bytes32,bytes) for non-32-byte-aligned inputs.
         (ok, ret) = PQC_WOTS_VERIFIER.staticcall(
             abi.encodeWithSelector(bytes4(0x524575e3), signature, digest, pk)
         );
-        if (ok && ret.length >= 32) {
-            return _decodeStatusCodeResult(ret);
-        }
+        if (_isOkStatus(ok, ret)) return true;
 
         (ok, ret) = PQC_WOTS_VERIFIER.staticcall(
             abi.encodeWithSelector(bytes4(0x524575e3), pk, digest, signature)
         );
-        if (ok && ret.length >= 32) {
-            return _decodeStatusCodeResult(ret);
-        }
+        if (_isOkStatus(ok, ret)) return true;
 
         return false;
     }
@@ -665,10 +677,25 @@ contract ObscuraAntarcticaDAO {
         return v == 1;
     }
 
-    /// @dev Decodes status-code verifier return (0 = OK/valid, nonzero = error).
-    function _decodeStatusCodeResult(bytes memory ret) internal pure returns (bool) {
-        uint256 v = abi.decode(ret, (uint256));
-        return v == 0;
+    /// @dev Status-code verifier return: 0 = OK/valid, nonzero = error.
+    function _isOkStatus(bool ok, bytes memory ret) internal pure returns (bool) {
+        return ok && ret.length >= 32 && abi.decode(ret, (uint256)) == 0;
+    }
+
+    /// @dev Converts 32-byte-aligned bytes into a uint256[] (word-per-element).
+    function _bytesToUint256Array(bytes memory data) internal pure returns (uint256[] memory arr) {
+        if (data.length == 0 || data.length % 32 != 0) {
+            return new uint256[](0);
+        }
+        uint256 n = data.length / 32;
+        arr = new uint256[](n);
+        for (uint256 i = 0; i < n; i++) {
+            uint256 v;
+            assembly ("memory-safe") {
+                v := mload(add(add(data, 0x20), mul(i, 0x20)))
+            }
+            arr[i] = v;
+        }
     }
 
     // -------------------------------------------------------------------------

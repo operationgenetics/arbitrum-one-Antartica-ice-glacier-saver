@@ -147,10 +147,11 @@ contract ObscuraAntarcticaDAOProdTest is Test {
     }
 
     function test_VerifierFallback_StatusCodeSelector_524575e3() public {
-        // Simulate a verifier that only implements selector 0x524575e3 (status-code style).
+        // Simulate deployed PqchotsVerifier: selector 0x524575e3 (uint256[],uint256,uint256[]) -> status code.
         vm.etch(PQC, hex"");
 
-        bytes memory pk = bytes("PK");
+        bytes memory pk = abi.encodePacked(bytes32(uint256(3)), bytes32(uint256(4))); // 2 words
+        bytes memory sig = abi.encodePacked(bytes32(uint256(1)), bytes32(uint256(2))); // 2 words
         vm.prank(ADMIN);
         dao.setupRoomieRobotAndLock(pk, bytes32("R"), keccak256("a"));
         uint256 target = dao.BONDING_CURVE_TARGET_DAI();
@@ -159,7 +160,6 @@ contract ObscuraAntarcticaDAOProdTest is Test {
         dao.contributeDAI(target);
         _mockObsBalance(address(dao), 1_000_000e18);
 
-        // create + pass proposal
         uint256 projectId = dao.PROJECT_WARM_OCEAN_WATER();
         vm.prank(voter1);
         uint256 id = dao.createProposal(projectId, 100e18, recipient, "x");
@@ -170,10 +170,13 @@ contract ObscuraAntarcticaDAOProdTest is Test {
         vm.warp(block.timestamp + 8 days);
 
         bytes32 digest = dao.getRobotAuthDigest(id);
-        bytes memory sig = bytes("sig");
-        // Mock the raw selector 0x524575e3 (bytes,bytes32,bytes) => returns 0 (OK status code)
-        bytes memory callData = abi.encodeWithSelector(bytes4(0x524575e3), sig, digest, pk);
-        vm.mockCall(PQC, callData, abi.encode(uint256(0)));
+        uint256[] memory sigArr = new uint256[](2);
+        sigArr[0] = 1; sigArr[1] = 2;
+        uint256[] memory pkArr = new uint256[](2);
+        pkArr[0] = 3; pkArr[1] = 4;
+        // Raw selector with uint256[] encoding (matches on-chain dispatch shape)
+        bytes memory callData = abi.encodeWithSelector(bytes4(0x524575e3), sigArr, uint256(digest), pkArr);
+        vm.mockCall(PQC, callData, abi.encode(uint256(0))); // 0 = OK
         _mockTransfer(OBS, recipient, 100e18);
 
         dao.executeProposalWithRobotAuth(id, sig);
@@ -183,7 +186,8 @@ contract ObscuraAntarcticaDAOProdTest is Test {
     function test_VerifierFallback_StatusCodeNonZeroRejected() public {
         vm.etch(PQC, hex"");
 
-        bytes memory pk = bytes("PK");
+        bytes memory pk = abi.encodePacked(bytes32(uint256(3)), bytes32(uint256(4)));
+        bytes memory sig = abi.encodePacked(bytes32(uint256(1)), bytes32(uint256(2)));
         vm.prank(ADMIN);
         dao.setupRoomieRobotAndLock(pk, bytes32("R"), keccak256("a"));
         uint256 target = dao.BONDING_CURVE_TARGET_DAI();
@@ -202,10 +206,13 @@ contract ObscuraAntarcticaDAOProdTest is Test {
         vm.warp(block.timestamp + 8 days);
 
         bytes32 digest = dao.getRobotAuthDigest(id);
-        bytes memory sig = bytes("sig");
+        uint256[] memory sigArr = new uint256[](2);
+        sigArr[0] = 1; sigArr[1] = 2;
+        uint256[] memory pkArr = new uint256[](2);
+        pkArr[0] = 3; pkArr[1] = 4;
         // verifier returns 2 (ERR_MERKLE / non-OK) for both arg orders
-        vm.mockCall(PQC, abi.encodeWithSelector(bytes4(0x524575e3), sig, digest, pk), abi.encode(uint256(2)));
-        vm.mockCall(PQC, abi.encodeWithSelector(bytes4(0x524575e3), pk, digest, sig), abi.encode(uint256(2)));
+        vm.mockCall(PQC, abi.encodeWithSelector(bytes4(0x524575e3), sigArr, uint256(digest), pkArr), abi.encode(uint256(2)));
+        vm.mockCall(PQC, abi.encodeWithSelector(bytes4(0x524575e3), pkArr, uint256(digest), sigArr), abi.encode(uint256(2)));
 
         vm.expectRevert(ObscuraAntarcticaDAO.InvalidRobotSignature.selector);
         dao.executeProposalWithRobotAuth(id, sig);
