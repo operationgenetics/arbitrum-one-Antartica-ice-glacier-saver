@@ -147,7 +147,7 @@ async function main() {
       data: deployTx.data,
       gas: "0x" + gasLimit.toString(16),
       gasPrice: "0x" + gasPrice.toString(16),
-      chainId: "0xa4b1",
+      value: "0x0",
     }],
   });
   console.log("Transaction hash:", txHash);
