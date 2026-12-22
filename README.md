@@ -25,7 +25,7 @@ No env vars, no constructor parameters, no manual address entry at deploy time.
 ## What the contract enforces (on-chain)
 
 ### Hybrid security
-- **Native Arbitrum/EVM security:** admin/config actions require `msg.sender == ROBOT_ADMIN` (`0xaF570...`).
+- **Native Arbitrum/EVM security:** only robot/MCU setup actions require `msg.sender == ROBOT_ADMIN` (`0xaF570...`). Proposal creation/voting is decentralized (no admin gate, no membership).
 - **PQC security:** fund releases require a robot PQC signature verified on-chain by the PQC WOTS verifier against the stored robot public key.
 - **Biometric privacy:** biometric templates are **never** stored on-chain. Only the robot PQC public key + hardware/MCU attestation hash are stored on-chain. Biometrics remain on the MCU attached to the Roomie humanoid robot.
 

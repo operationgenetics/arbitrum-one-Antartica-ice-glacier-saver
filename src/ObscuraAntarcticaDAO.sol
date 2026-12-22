@@ -195,7 +195,7 @@ contract ObscuraAntarcticaDAO {
     error ProposalAlreadyCanceled();
     error QuorumNotReached();
     error ProposalNotFound();
-    error NotProposerOrAdmin();
+    error NotProposer();
     error TrancheAmountTooLarge();
     error RobotNotConfiguredForRevoke();
     error RescueNotAllowed();
@@ -470,7 +470,7 @@ contract ObscuraAntarcticaDAO {
     function cancelProposal(uint256 proposalId) external {
         Proposal storage p = proposals[proposalId];
         if (p.id == 0) revert ProposalNotFound();
-        if (msg.sender != p.proposer && msg.sender != ROBOT_ADMIN) revert NotProposerOrAdmin();
+        if (msg.sender != p.proposer) revert NotProposer();
         if (p.executed) revert ProposalAlreadyExecuted();
         if (p.canceled) revert ProposalAlreadyCanceled();
         p.canceled = true;
