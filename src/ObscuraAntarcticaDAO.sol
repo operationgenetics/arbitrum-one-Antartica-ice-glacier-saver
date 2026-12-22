@@ -614,12 +614,12 @@ contract ObscuraAntarcticaDAO {
         bytes memory pk = robotPqcPublicKey;
         if (pk.length == 0) return false;
 
-        // Primary: verify(bytes32,bytes,bytes) -> bool
+        // Primary: verify(bytes32,bytes,bytes) -> bool  (digest, signature, pk)
         (bool ok, bytes memory ret) = PQC_WOTS_VERIFIER.staticcall(
             abi.encodeWithSignature("verify(bytes32,bytes,bytes)", digest, signature, pk)
         );
         if (ok && ret.length >= 32) {
-            return abi.decode(ret, (bool));
+            return _decodeBoolResult(ret);
         }
 
         // Fallback: verify(bytes,bytes,bytes) -> bool (digest as bytes)
@@ -627,7 +627,7 @@ contract ObscuraAntarcticaDAO {
             abi.encodeWithSignature("verify(bytes,bytes,bytes)", abi.encodePacked(digest), signature, pk)
         );
         if (ok && ret.length >= 32) {
-            return abi.decode(ret, (bool));
+            return _decodeBoolResult(ret);
         }
 
         // Fallback: verify(address,bytes32,bytes,bytes) -> bool (some verifiers bind caller)
@@ -635,10 +635,40 @@ contract ObscuraAntarcticaDAO {
             abi.encodeWithSignature("verify(address,bytes32,bytes,bytes)", address(this), digest, signature, pk)
         );
         if (ok && ret.length >= 32) {
-            return abi.decode(ret, (bool));
+            return _decodeBoolResult(ret);
+        }
+
+        // Fallback: deployed PqchotsVerifier (0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588, Arbitrum One).
+        // On-chain selector 0x524575e3 has shape (bytes,bytes32,bytes) -> uint256 status code.
+        // Observed constants on verifier: OK()=0, 0xba9276b9=1, ERR_MERKLE()=2 => 0 means valid.
+        // Arg order is not published; try both plausible mappings.
+        (ok, ret) = PQC_WOTS_VERIFIER.staticcall(
+            abi.encodeWithSelector(bytes4(0x524575e3), signature, digest, pk)
+        );
+        if (ok && ret.length >= 32) {
+            return _decodeStatusCodeResult(ret);
+        }
+
+        (ok, ret) = PQC_WOTS_VERIFIER.staticcall(
+            abi.encodeWithSelector(bytes4(0x524575e3), pk, digest, signature)
+        );
+        if (ok && ret.length >= 32) {
+            return _decodeStatusCodeResult(ret);
         }
 
         return false;
+    }
+
+    /// @dev Decodes bool-style verifier return (true = valid).
+    function _decodeBoolResult(bytes memory ret) internal pure returns (bool) {
+        uint256 v = abi.decode(ret, (uint256));
+        return v == 1;
+    }
+
+    /// @dev Decodes status-code verifier return (0 = OK/valid, nonzero = error).
+    function _decodeStatusCodeResult(bytes memory ret) internal pure returns (bool) {
+        uint256 v = abi.decode(ret, (uint256));
+        return v == 0;
     }
 
     // -------------------------------------------------------------------------

@@ -145,4 +145,69 @@ contract ObscuraAntarcticaDAOProdTest is Test {
         assertTrue(updatable);
         assertEq(admin, ADMIN);
     }
+
+    function test_VerifierFallback_StatusCodeSelector_524575e3() public {
+        // Simulate a verifier that only implements selector 0x524575e3 (status-code style).
+        vm.etch(PQC, hex"");
+
+        bytes memory pk = bytes("PK");
+        vm.prank(ADMIN);
+        dao.setupRoomieRobotAndLock(pk, bytes32("R"), keccak256("a"));
+        uint256 target = dao.BONDING_CURVE_TARGET_DAI();
+        _mockTransferFrom(DAI, voter2, address(dao), target);
+        vm.prank(voter2);
+        dao.contributeDAI(target);
+        _mockObsBalance(address(dao), 1_000_000e18);
+
+        // create + pass proposal
+        uint256 projectId = dao.PROJECT_WARM_OCEAN_WATER();
+        vm.prank(voter1);
+        uint256 id = dao.createProposal(projectId, 100e18, recipient, "x");
+        vm.prank(voter1);
+        dao.vote(id, true, 50);
+        vm.prank(voter2);
+        dao.vote(id, true, 50);
+        vm.warp(block.timestamp + 8 days);
+
+        bytes32 digest = dao.getRobotAuthDigest(id);
+        bytes memory sig = bytes("sig");
+        // Mock the raw selector 0x524575e3 (bytes,bytes32,bytes) => returns 0 (OK status code)
+        bytes memory callData = abi.encodeWithSelector(bytes4(0x524575e3), sig, digest, pk);
+        vm.mockCall(PQC, callData, abi.encode(uint256(0)));
+        _mockTransfer(OBS, recipient, 100e18);
+
+        dao.executeProposalWithRobotAuth(id, sig);
+        assertTrue(dao.getProposal(id).executed);
+    }
+
+    function test_VerifierFallback_StatusCodeNonZeroRejected() public {
+        vm.etch(PQC, hex"");
+
+        bytes memory pk = bytes("PK");
+        vm.prank(ADMIN);
+        dao.setupRoomieRobotAndLock(pk, bytes32("R"), keccak256("a"));
+        uint256 target = dao.BONDING_CURVE_TARGET_DAI();
+        _mockTransferFrom(DAI, voter2, address(dao), target);
+        vm.prank(voter2);
+        dao.contributeDAI(target);
+        _mockObsBalance(address(dao), 1_000_000e18);
+
+        uint256 projectId = dao.PROJECT_WARM_OCEAN_WATER();
+        vm.prank(voter1);
+        uint256 id = dao.createProposal(projectId, 100e18, recipient, "x");
+        vm.prank(voter1);
+        dao.vote(id, true, 50);
+        vm.prank(voter2);
+        dao.vote(id, true, 50);
+        vm.warp(block.timestamp + 8 days);
+
+        bytes32 digest = dao.getRobotAuthDigest(id);
+        bytes memory sig = bytes("sig");
+        // verifier returns 2 (ERR_MERKLE / non-OK) for both arg orders
+        vm.mockCall(PQC, abi.encodeWithSelector(bytes4(0x524575e3), sig, digest, pk), abi.encode(uint256(2)));
+        vm.mockCall(PQC, abi.encodeWithSelector(bytes4(0x524575e3), pk, digest, sig), abi.encode(uint256(2)));
+
+        vm.expectRevert(ObscuraAntarcticaDAO.InvalidRobotSignature.selector);
+        dao.executeProposalWithRobotAuth(id, sig);
+    }
 }
