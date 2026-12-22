@@ -15,12 +15,12 @@ No env vars, no constructor parameters, no manual address entry at deploy time.
 
 | Role | Address |
 |---|---|
-| OBS token (vault asset, connected) | `0x0EBa7906FbEF9cba9B18A25e407A004A7dd9eAc8` |
-| PQC WOTS verifier | `0x13C5E242e0dE4edB17Eba6eB466Fb8Cda6440c92` |
+| OBS token (vault asset, connected) | `0x57f77AeD5605Be539C055A56fB267D38d794Ec4A` |
+| PQC WOTS verifier | `0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588` |
 | Robot/Admin (only updater) | `0xaF570ce3b32D765b1236635B0f541a7487A1fB8e` |
 | DAI (Arbitrum One, bonding curve asset) | `0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1` |
 
-> Note: the OBS address as provided in chat contained a non-hex `€` character (`0x0EBa7906FbEF9cba9B18A25€407A004A7dd9eAc8`); the corrected/confirmed OBS address wired into the contract is `0x0EBa7906FbEF9cba9B18A25e407A004A7dd9eAc8` (symbol: OBS, decimals: 18, Arbitrum One).
+> Note: OBS token (`$OBS`, 18 decimals, Arbitrum One) is hardcoded to `0x57f77AeD5605Be539C055A56fB267D38d794Ec4A`.
 
 ## What the contract enforces (on-chain)
 
@@ -91,7 +91,7 @@ forge test -vv
 
 ## Production-hardening notes
 
-- **Verifier compatibility (critical before revoke):** `revokeUpdatePermission()` is irreversible and requires robot config to be set. Before revoking, confirm the deployed PQC verifier at `0x13C5E242e0dE4edB17Eba6eB466Fb8Cda6440c92` is ABI-compatible by testing `verifyRobotSignature(digest, sig)` off-chain/on-chain.
+- **Verifier compatibility (critical before revoke):** `revokeUpdatePermission()` is irreversible and requires robot config to be set. Before revoking, confirm the deployed PQC verifier at `0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588` is ABI-compatible by testing `verifyRobotSignature(digest, sig)` off-chain/on-chain.
 - **Paced releases:** proposal amount is capped to `projectBudget / trancheCount` and execution enforces the same cap + 2-month auth window + per-tranche timeout.
 - **Foreign token rescue:** `rescueForeignToken` (admin-only, only while updatable) can recover mistaken non-OBS/non-DAI tokens. OBS/DAI mission vault assets cannot be rescued by this function.
 - **Accounting:** `syncBondingCurveUnlock()` reconciles observed DAI balance and unlocks when target is met.

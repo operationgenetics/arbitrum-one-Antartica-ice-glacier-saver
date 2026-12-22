@@ -149,8 +149,8 @@ async function main() {
   console.log("Arbiscan:            https://arbiscan.io/address/" + address);
   console.log("=======================================================\n");
   console.log("Hardcoded in contract:");
-  console.log("  OBS token (vault):         0x0EBa7906FbEF9cba9B18A25e407A004A7dd9eAc8");
-  console.log("  PQC WOTS verifier:         0x13C5E242e0dE4edB17Eba6eB466Fb8Cda6440c92");
+  console.log("  OBS token (vault):         0x57f77AeD5605Be539C055A56fB267D38d794Ec4A");
+  console.log("  PQC WOTS verifier:         0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588");
   console.log("  Robot/Admin wallet:        0xaF570ce3b32D765b1236635B0f541a7487A1fB8e");
   console.log("  DAI (bonding curve):       0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1");
   console.log("  Unlock threshold:          5,000,000,000 DAI");

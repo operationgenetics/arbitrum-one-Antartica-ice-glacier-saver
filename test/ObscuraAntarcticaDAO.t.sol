@@ -8,8 +8,8 @@ import "./Mocks.sol";
 contract ObscuraAntarcticaDAOTest is Test {
     ObscuraAntarcticaDAO dao;
 
-    address constant OBS = 0x0EBa7906FbEF9cba9B18A25e407A004A7dd9eAc8;
-    address constant PQC = 0x13C5E242e0dE4edB17Eba6eB466Fb8Cda6440c92;
+    address constant OBS = 0x57f77AeD5605Be539C055A56fB267D38d794Ec4A;
+    address constant PQC = 0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588;
     address constant ADMIN = 0xaF570ce3b32D765b1236635B0f541a7487A1fB8e;
     address constant DAI = 0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1;
 
@@ -244,10 +244,10 @@ contract ObscuraAntarcticaDAOTest is Test {
     }
 
     function test_HardcodedAddressesMatchSpec() public view {
-        // OBS token (user-provided; normalized to valid hex)
-        assertEq(dao.OBS_TOKEN(), 0x0EBa7906FbEF9cba9B18A25e407A004A7dd9eAc8);
+        // OBS token
+        assertEq(dao.OBS_TOKEN(), 0x57f77AeD5605Be539C055A56fB267D38d794Ec4A);
         // PQC WOTS verifier
-        assertEq(dao.PQC_WOTS_VERIFIER(), 0x13C5E242e0dE4edB17Eba6eB466Fb8Cda6440c92);
+        assertEq(dao.PQC_WOTS_VERIFIER(), 0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588);
         // Robot/admin update wallet
         assertEq(dao.ROBOT_ADMIN(), 0xaF570ce3b32D765b1236635B0f541a7487A1fB8e);
         // Arbitrum One DAI

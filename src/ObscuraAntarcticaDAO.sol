@@ -6,8 +6,8 @@ pragma solidity ^0.8.24;
  * @notice Production-deployed DAO/vault for the Obscura ($OBS) Antarctica ice-protection mission.
  *
  * HARD-CODED DEPLOYMENT (no constructor args, no deploy-script inputs):
- * - OBS token:      0x0EBa7906FbEF9cba9B18A25e407A004A7dd9eAc8
- * - PQC verifier:   0x13C5E242e0dE4edB17Eba6eB466Fb8Cda6440c92
+ * - OBS token:      0x57f77AeD5605Be539C055A56fB267D38d794Ec4A
+ * - PQC verifier:   0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588
  * - Robot/Admin:    0xaF570ce3b32D765b1236635B0f541a7487A1fB8e
  * - DAI (Arbitrum): 0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1
  *
@@ -54,8 +54,8 @@ contract ObscuraAntarcticaDAO {
     // -------------------------------------------------------------------------
     // Hardcoded addresses / constants (NO constructor args)
     // -------------------------------------------------------------------------
-    address public constant OBS_TOKEN = 0x0EBa7906FbEF9cba9B18A25e407A004A7dd9eAc8;
-    address public constant PQC_WOTS_VERIFIER = 0x13C5E242e0dE4edB17Eba6eB466Fb8Cda6440c92;
+    address public constant OBS_TOKEN = 0x57f77AeD5605Be539C055A56fB267D38d794Ec4A;
+    address public constant PQC_WOTS_VERIFIER = 0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588;
     address public constant ROBOT_ADMIN = 0xaF570ce3b32D765b1236635B0f541a7487A1fB8e;
     address public constant DAI = 0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1;
 
