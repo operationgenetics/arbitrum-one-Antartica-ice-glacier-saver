@@ -59,6 +59,11 @@ function loadArtifact(artifactPath) {
 }
 
 async function main() {
+  // Prevent non-fatal WalletConnect session-event errors from killing the deploy mid-flight.
+  process.on("unhandledRejection", (err) => {
+    console.error("[wc warning]", err?.message || err);
+  });
+
   const artifact = loadArtifact(ARTIFACT);
   const deployedSize = (artifact.deployedBytecode.length - 2) / 2;
   if (deployedSize > EIP170_LIMIT) {
@@ -79,6 +84,7 @@ async function main() {
   const wcProvider = await EthereumProvider.init({
     projectId: requireEnv("WC_PROJECT_ID"),
     chains: [CHAIN_ID],
+    optionalChains: [CHAIN_ID],
     rpcMap: { [CHAIN_ID]: RPC },
     showQrModal: false,
     metadata: {
@@ -100,34 +106,31 @@ async function main() {
     console.log("\nDirect WalletConnect URI:\n" + uri + "\n");
   });
 
-  console.log("Connecting to WalletConnect relay...");
-  await wcProvider.connect();
-  console.log("WalletConnect session established.");
-
-  console.log("\nRequesting MetaMask account approval...");
+  console.log("Connecting to WalletConnect (scan QR in MetaMask)...");
   console.log("IMPORTANT: Make sure MetaMask is on ARBITRUM ONE (Chain ID 42161).");
   const accounts = await wcProvider.enable();
+  console.log("WalletConnect connected.");
   console.log("Accounts:", accounts);
 
-  const provider = new ethers.BrowserProvider(wcProvider, CHAIN_ID);
-  const signer = await provider.getSigner();
-  const deployer = await signer.getAddress();
-  const network = await provider.getNetwork();
+  const deployer = ethers.getAddress(accounts[0]);
+  const rpc = new ethers.JsonRpcProvider(RPC);
+  const network = await rpc.getNetwork();
   const chainId = Number(network.chainId);
   console.log("Deployer:", deployer);
-  console.log("Chain ID:", chainId, "(expected 42161)");
+  console.log("RPC Chain ID:", chainId, "(expected 42161)");
   if (chainId !== CHAIN_ID) {
-    console.error("FATAL: wrong chain. Switch MetaMask to Arbitrum One (42161) and rerun.");
+    console.error("FATAL: wrong RPC chain.");
     await wcProvider.disconnect();
     process.exit(1);
   }
 
-  const fee = await provider.getFeeData();
+  const fee = await rpc.getFeeData();
   const gasPrice = fee.gasPrice ?? fee.maxFeePerGas ?? 10000000n; // Arbitrum floor is low
-  const factory = new ethers.ContractFactory(artifact.abi, artifact.bytecode, signer);
+  const factory = new ethers.ContractFactory(artifact.abi, artifact.bytecode);
   const deployTx = await factory.getDeployTransaction();
-  const gas = await provider.estimateGas({ ...deployTx, from: deployer });
+  const gas = await rpc.estimateGas({ ...deployTx, from: deployer });
   const costEth = ethers.formatEther(gas * gasPrice);
+  const gasLimit = (gas * 120n) / 100n;
 
   console.log("\n--- deploy preview ---");
   console.log("  gas units :", gas.toString());
@@ -135,13 +138,24 @@ async function main() {
   console.log("  est. cost :", costEth, "ETH");
   console.log("  contract  : ObscuraAntarcticaDAO (no constructor args)");
   console.log("\nSending deployment transaction (approve in MetaMask)...");
+  console.log("(If MetaMask shows no prompt, open the connected dapp/session and confirm the pending request.)");
 
-  const contract = await factory.deploy({ gasLimit: (gas * 120n) / 100n, gasPrice });
-  const tx = contract.deploymentTransaction();
-  console.log("Transaction hash:", tx.hash);
+  const txHash = await wcProvider.request({
+    method: "eth_sendTransaction",
+    params: [{
+      from: deployer,
+      data: deployTx.data,
+      gas: "0x" + gasLimit.toString(16),
+      gasPrice: "0x" + gasPrice.toString(16),
+      chainId: "0xa4b1",
+    }],
+  });
+  console.log("Transaction hash:", txHash);
   console.log("Waiting for confirmation...");
-  await contract.waitForDeployment();
-  const address = await contract.getAddress();
+  const receipt = await rpc.waitForTransaction(txHash, 1, 300000);
+  if (!receipt) throw new Error("Timed out waiting for tx confirmation");
+  if (receipt.status !== 1) throw new Error("Deployment transaction reverted: " + txHash);
+  const address = receipt.contractAddress;
 
   console.log("\n=======================================================");
   console.log("DEPLOYMENT SUCCESSFUL (Arbitrum One)");
