@@ -41,9 +41,9 @@ No env vars, no constructor parameters, no manual address entry at deploy time.
 - OBS funds can only be released by robot-authorized, governance-passed, rule-compliant executions after unlock.
 
 ### Governance (monthly expiring LP)
-- **100 LP** issued per monthly epoch (30-day epoch).
+- **100 LP** issued per monthly epoch (30-day epoch), per address (no membership gate; participation is via on-chain actions).
 - LP **expires at epoch end if unused** (unused balance does not carry over).
-- **50 LP** required to create a proposal.
+- **50 LP** required to create a proposal (open to any wallet; not admin-gated).
 - **1 LP = 1 vote** (weighted by LP amount spent).
 - Voting period: 7 days. Minimum quorum: 50 LP.
 
@@ -91,7 +91,7 @@ forge test -vv
 
 ## Production-hardening notes
 
-- **Verifier compatibility (critical before revoke):** `revokeUpdatePermission()` is irreversible and requires robot config to be set. Before revoking, confirm the deployed PQC verifier at `0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588` is ABI-compatible by testing `verifyRobotSignature(digest, sig)` off-chain/on-chain.
+- **Verifier compatibility (critical before revoke):** `revokeUpdatePermission()` is irreversible and requires robot config to be set. The configured PqchotsVerifier (`0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588`, Arbitrum One) is probed on-chain by bytecode/selector (includes `0x524575e3` `(bytes,bytes32,bytes)` status-code verifier returning `0=OK`, plus `OK()/ERR_MERKLE()` constants). Before revoking, confirm a known-good robot signature returns `true` via `verifyRobotSignature(digest, sig)` on-chain (or on an Arbitrum fork) because the verifier ABI/source is not publicly verified.
 - **Paced releases:** proposal amount is capped to `projectBudget / trancheCount` and execution enforces the same cap + 2-month auth window + per-tranche timeout.
 - **Foreign token rescue:** `rescueForeignToken` (admin-only, only while updatable) can recover mistaken non-OBS/non-DAI tokens. OBS/DAI mission vault assets cannot be rescued by this function.
 - **Accounting:** `syncBondingCurveUnlock()` reconciles observed DAI balance and unlocks when target is met.
