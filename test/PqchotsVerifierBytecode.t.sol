@@ -81,10 +81,10 @@ contract PqchotsVerifierBytecodeTest is Test {
         vm.prank(ADMIN);
         dao.setupRoomieRobotAndLock(pk, bytes32("ROBOT_HW"), keccak256("att"));
 
-        // fund/unlock
+        // fund/unlock via real OBS curve
         uint256 target = dao.BONDING_CURVE_TARGET_DAI();
-        vm.mockCall(DAI, abi.encodeWithSelector(bytes4(keccak256("transferFrom(address,address,uint256)")), address(this), address(dao), target), abi.encode(true));
-        dao.contributeDAI(target);
+        vm.mockCall(OBS, abi.encodeWithSignature("totalDaiCollected()"), abi.encode(target));
+        dao.syncBondingCurveUnlock();
         vm.mockCall(OBS, abi.encodeWithSelector(bytes4(keccak256("transferFrom(address,address,uint256)")), address(this), address(dao), 1_000_000e18), abi.encode(true));
         dao.depositOBS(1_000_000e18);
         vm.mockCall(OBS, abi.encodeWithSelector(bytes4(keccak256("balanceOf(address)")), address(dao)), abi.encode(1_000_000e18));

@@ -39,6 +39,10 @@ contract ObscuraAntarcticaDAOProdTest is Test {
         vm.mockCall(DAI, abi.encodeWithSelector(IERC20.balanceOf.selector, who), abi.encode(bal));
     }
 
+    function _mockObsCurveRaised(uint256 raised) internal {
+        vm.mockCall(OBS, abi.encodeWithSignature("totalDaiCollected()"), abi.encode(raised));
+    }
+
     function test_NoConstructorArgs_DeploysCleanly() public {
         ObscuraAntarcticaDAO d = new ObscuraAntarcticaDAO();
         assertEq(d.ROBOT_ADMIN(), ADMIN);
@@ -59,9 +63,8 @@ contract ObscuraAntarcticaDAOProdTest is Test {
         vm.prank(ADMIN);
         dao.setupRoomieRobotAndLock(pk, bytes32("R"), keccak256("a"));
         uint256 target = dao.BONDING_CURVE_TARGET_DAI();
-        _mockTransferFrom(DAI, voter2, address(dao), target);
-        vm.prank(voter2);
-        dao.contributeDAI(target);
+        _mockObsCurveRaised(target);
+        dao.syncBondingCurveUnlock();
         _mockObsBalance(address(dao), 1_000_000e18);
 
         // create proposal (costs 50 LP) but no votes
@@ -129,9 +132,16 @@ contract ObscuraAntarcticaDAOProdTest is Test {
     }
 
     function test_DirectDaiDoesNotAutoCountUntilSyncOrContribute() public {
-        // totalDaiRaised tracks contributions; sync picks up balance
+        // Direct DAI balance must NOT unlock (spec: real OBS bonding curve only)
         _mockDaiBalance(address(dao), 5_000_000_000e18);
         assertFalse(dao.bondingCurveUnlocked());
+        dao.syncBondingCurveUnlock();
+        assertFalse(dao.bondingCurveUnlocked());
+        assertFalse(dao.fundsUnlocked());
+
+        // Real OBS curve unlocks
+        _mockObsCurveRaised(5_000_000_000e18);
+        assertTrue(dao.fundsUnlocked());
         dao.syncBondingCurveUnlock();
         assertTrue(dao.bondingCurveUnlocked());
     }
@@ -156,9 +166,8 @@ contract ObscuraAntarcticaDAOProdTest is Test {
         vm.prank(ADMIN);
         dao.setupRoomieRobotAndLock(pk, bytes32("R"), keccak256("a"));
         uint256 target = dao.BONDING_CURVE_TARGET_DAI();
-        _mockTransferFrom(DAI, voter2, address(dao), target);
-        vm.prank(voter2);
-        dao.contributeDAI(target);
+        _mockObsCurveRaised(target);
+        dao.syncBondingCurveUnlock();
         _mockObsBalance(address(dao), 1_000_000e18);
 
         uint256 projectId = dao.PROJECT_WARM_OCEAN_WATER();
@@ -193,9 +202,8 @@ contract ObscuraAntarcticaDAOProdTest is Test {
         vm.prank(ADMIN);
         dao.setupRoomieRobotAndLock(pk, bytes32("R"), keccak256("a"));
         uint256 target = dao.BONDING_CURVE_TARGET_DAI();
-        _mockTransferFrom(DAI, voter2, address(dao), target);
-        vm.prank(voter2);
-        dao.contributeDAI(target);
+        _mockObsCurveRaised(target);
+        dao.syncBondingCurveUnlock();
         _mockObsBalance(address(dao), 1_000_000e18);
 
         uint256 projectId = dao.PROJECT_WARM_OCEAN_WATER();

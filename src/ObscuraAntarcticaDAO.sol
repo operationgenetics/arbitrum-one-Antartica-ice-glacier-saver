@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
+import "./ObscuraPQC.sol";
+
 /**
  * @title ObscuraAntarcticaDAO
  * @notice Production-deployed DAO/vault for the Obscura ($OBS) Antarctica ice-protection mission.
@@ -313,6 +315,16 @@ contract ObscuraAntarcticaDAO {
         emit RobotInfoUpdated(hardwareId, mcuAttestationHash, pqcPublicKey);
     }
 
+    /// @notice Spec-name alias kept for manifest compatibility.
+    function updateRoomiePqcKey(
+        bytes calldata pqcPublicKey,
+        bytes32 hardwareId,
+        bytes32 mcuAttestationHash
+    ) external onlyRobotAdmin whenUpdatable {
+        _setRobotInfo(pqcPublicKey, hardwareId, mcuAttestationHash);
+        emit RobotInfoUpdated(hardwareId, mcuAttestationHash, pqcPublicKey);
+    }
+
     /// @notice Spec-name alias: update DAO PQC public key (ROBOT_ADMIN only, before revoke).
     function updateDaoPqcPublicKey(
         bytes calldata pqcPublicKey,
@@ -368,37 +380,55 @@ contract ObscuraAntarcticaDAO {
     }
 
     /**
-     * @notice Contribute DAI toward the bonding curve target (5B DAI).
-     * @dev DAI is held in the vault. When total reaches target, vault unlocks.
+     * @notice Reads real OBS bonding-curve DAI raised. Tries totalDaiCollected() then daiReserve().
+     * @dev This is the canonical unlock source (real on-chain OBS curve API), not arbitrary DAI deposits.
+     */
+    function obsBondingCurveDaiRaised() public view returns (uint256 raised) {
+        (bool ok, bytes memory ret) = OBS_TOKEN.staticcall(abi.encodeWithSignature("totalDaiCollected()"));
+        if (ok && ret.length >= 32) {
+            raised = abi.decode(ret, (uint256));
+            if (raised > 0) return raised;
+        }
+        (ok, ret) = OBS_TOKEN.staticcall(abi.encodeWithSignature("daiReserve()"));
+        if (ok && ret.length >= 32) {
+            raised = abi.decode(ret, (uint256));
+        }
+        return raised;
+    }
+
+    /// @notice Spec-name alias: unlock is based on real OBS bonding curve (5B DAI).
+    function fundsUnlocked() public view returns (bool) {
+        return obsBondingCurveDaiRaised() >= BONDING_CURVE_TARGET_DAI;
+    }
+
+    /**
+     * @notice Legacy DAI deposit path kept for ABI compatibility. DOES NOT unlock the vault.
+     * @dev Unlock is determined solely by the real OBS bonding curve (totalDaiCollected/daiReserve).
+     *      Arbitrary DAI deposits cannot fake unlock.
      */
     function contributeDAI(uint256 amount) external nonReentrant {
         if (amount == 0) revert InvalidAmount();
         _safeTransferFrom(IERC20(DAI), msg.sender, address(this), amount);
         totalDaiRaised += amount;
         emit DaiContributed(msg.sender, amount, totalDaiRaised);
-        if (!bondingCurveUnlocked && totalDaiRaised >= BONDING_CURVE_TARGET_DAI) {
-            bondingCurveUnlocked = true;
-            emit BondingCurveUnlocked(totalDaiRaised, block.timestamp);
-        }
+        // No unlock from arbitrary DAI deposit; real unlock comes from OBS bonding curve.
     }
 
     /**
-     * @notice Anyone can trigger unlock check if target was reached (e.g. DAI sent directly).
+     * @notice Syncs stored unlock flag from the real OBS bonding curve.
      */
     function syncBondingCurveUnlock() external {
-        uint256 bal = IERC20(DAI).balanceOf(address(this));
-        if (bal > totalDaiRaised) {
-            totalDaiRaised = bal;
-        }
-        if (!bondingCurveUnlocked && totalDaiRaised >= BONDING_CURVE_TARGET_DAI) {
+        uint256 raised = obsBondingCurveDaiRaised();
+        if (!bondingCurveUnlocked && raised >= BONDING_CURVE_TARGET_DAI) {
             bondingCurveUnlocked = true;
-            emit BondingCurveUnlocked(totalDaiRaised, block.timestamp);
+            emit BondingCurveUnlocked(raised, block.timestamp);
         }
     }
 
     function bondingCurveProgressBps() external view returns (uint256) {
-        if (totalDaiRaised >= BONDING_CURVE_TARGET_DAI) return 10_000;
-        return (totalDaiRaised * 10_000) / BONDING_CURVE_TARGET_DAI;
+        uint256 raised = obsBondingCurveDaiRaised();
+        if (raised >= BONDING_CURVE_TARGET_DAI) return 10_000;
+        return (raised * 10_000) / BONDING_CURVE_TARGET_DAI;
     }
 
     function obsVaultBalance() public view returns (uint256) {
@@ -536,7 +566,7 @@ contract ObscuraAntarcticaDAO {
         bytes calldata robotSignature
     ) external nonReentrant {
         if (msg.sender != ROBOT_ADMIN) revert NotRobotAdmin();
-        if (!bondingCurveUnlocked) revert BondingCurveNotReached();
+        if (!fundsUnlocked()) revert BondingCurveNotReached();
         if (!robotConfigured) revert RobotNotConfigured();
 
         Proposal storage p = proposals[proposalId];
@@ -702,6 +732,19 @@ contract ObscuraAntarcticaDAO {
             abi.encodeWithSelector(bytes4(0x524575e3), pk, digest, signature)
         );
         if (_isOkStatus(ok, ret)) return true;
+
+        // Native WOTS+ fallback (on-chain ObscuraPQC) when signature is ABI-encoded as (bytes32[67], bytes32 seed).
+        if (signature.length == 67 * 32 + 32) {
+            (bytes32[67] memory sig, bytes32 seed) = abi.decode(signature, (bytes32[67], bytes32));
+            bytes32 pkHash = keccak256(pk);
+            if (ObscuraPQC.verify(digest, sig, seed, pkHash)) return true;
+        }
+        if (signature.length == 67 * 32) {
+            bytes32[67] memory sig = abi.decode(signature, (bytes32[67]));
+            bytes32 seed = keccak256(abi.encode(address(this), block.chainid, ROBOT_ADMIN));
+            bytes32 pkHash = keccak256(pk);
+            if (ObscuraPQC.verify(digest, sig, seed, pkHash)) return true;
+        }
 
         return false;
     }
