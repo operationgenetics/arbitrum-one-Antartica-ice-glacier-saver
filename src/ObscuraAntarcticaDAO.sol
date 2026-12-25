@@ -56,6 +56,7 @@ contract ObscuraAntarcticaDAO {
     // -------------------------------------------------------------------------
     address public constant OBS_TOKEN = 0x57f77AeD5605Be539C055A56fB267D38d794Ec4A;
     address public constant PQC_WOTS_VERIFIER = 0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588;
+    address public constant PQC_VERIFIER = 0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588;
     address public constant ROBOT_ADMIN = 0xaF570ce3b32D765b1236635B0f541a7487A1fB8e;
     address public constant DAI = 0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1;
 
@@ -302,12 +303,39 @@ contract ObscuraAntarcticaDAO {
         emit RobotInfoUpdated(hardwareId, mcuAttestationHash, pqcPublicKey);
     }
 
+    /// @notice Spec-name alias: update robot PQC key (ROBOT_ADMIN only, before revoke).
+    function updateRobotPqcKey(
+        bytes calldata pqcPublicKey,
+        bytes32 hardwareId,
+        bytes32 mcuAttestationHash
+    ) external onlyRobotAdmin whenUpdatable {
+        _setRobotInfo(pqcPublicKey, hardwareId, mcuAttestationHash);
+        emit RobotInfoUpdated(hardwareId, mcuAttestationHash, pqcPublicKey);
+    }
+
+    /// @notice Spec-name alias: update DAO PQC public key (ROBOT_ADMIN only, before revoke).
+    function updateDaoPqcPublicKey(
+        bytes calldata pqcPublicKey,
+        bytes32 hardwareId,
+        bytes32 mcuAttestationHash
+    ) external onlyRobotAdmin whenUpdatable {
+        _setRobotInfo(pqcPublicKey, hardwareId, mcuAttestationHash);
+        emit RobotInfoUpdated(hardwareId, mcuAttestationHash, pqcPublicKey);
+    }
+
     /**
      * @notice Permanently revokes update permission. IRREVERSIBLE.
      * @dev After this call, no robot/admin config updates are possible and the contract
      *      becomes immutable with respect to configuration.
      */
     function revokeUpdatePermission() external onlyRobotAdmin whenUpdatable {
+        if (!robotConfigured) revert RobotNotConfiguredForRevoke();
+        updatePermissionRevoked = true;
+        emit UpdatePermissionRevoked(msg.sender, block.timestamp);
+    }
+
+    /// @notice Spec-name alias for revokeUpdatePermission().
+    function revokeAndUpdatePermissions() external onlyRobotAdmin whenUpdatable {
         if (!robotConfigured) revert RobotNotConfiguredForRevoke();
         updatePermissionRevoked = true;
         emit UpdatePermissionRevoked(msg.sender, block.timestamp);
@@ -495,6 +523,7 @@ contract ObscuraAntarcticaDAO {
     /**
      * @notice Release a project tranche after governance approval and robot PQC authorization.
      * @dev Enforces ALL hardcoded rules:
+     *  - caller must be ROBOT_ADMIN (ECDSA/native Arbitrum auth) AND robot PQC signature must verify
      *  - bonding curve must be unlocked (5B DAI reached)
      *  - proposal must have passed governance vote
      *  - robot PQC signature must verify against stored on-chain public key
@@ -506,6 +535,7 @@ contract ObscuraAntarcticaDAO {
         uint256 proposalId,
         bytes calldata robotSignature
     ) external nonReentrant {
+        if (msg.sender != ROBOT_ADMIN) revert NotRobotAdmin();
         if (!bondingCurveUnlocked) revert BondingCurveNotReached();
         if (!robotConfigured) revert RobotNotConfigured();
 
@@ -542,7 +572,12 @@ contract ObscuraAntarcticaDAO {
         uint256 maxPerTranche = proj.totalBudgetObs / proj.trancheCount;
         if (amount > maxPerTranche) revert TrancheAmountTooLarge();
         if (proj.releasedObs + amount > proj.totalBudgetObs) revert NoBudgetRemaining();
-        if (amount > obsVaultBalance()) revert NoBudgetRemaining();
+        uint256 vaultBal = obsVaultBalance();
+        if (amount > vaultBal) revert NoBudgetRemaining();
+        // Hard safety cap: max 10% of vault per 60-day authorization period
+        uint256 maxByVault = (vaultBal * 1000) / 10000;
+        if (maxByVault == 0 && vaultBal > 0) maxByVault = vaultBal;
+        if (amount > maxByVault) revert TrancheAmountTooLarge();
 
         // Robot PQC authorization digest (binds all execution parameters)
         bytes32 authDigest = keccak256(

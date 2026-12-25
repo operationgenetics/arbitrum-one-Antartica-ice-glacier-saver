@@ -74,6 +74,7 @@ contract ObscuraAntarcticaDAOProdTest is Test {
         bytes memory sig = abi.encodePacked(d, pk);
         vm.mockCall(PQC, abi.encodeWithSignature("verify(bytes32,bytes,bytes)", d, sig, pk), abi.encode(true));
         vm.expectRevert(ObscuraAntarcticaDAO.ProposalNotPassed.selector);
+        vm.prank(ADMIN);
         dao.executeProposalWithRobotAuth(id, sig);
     }
 
@@ -179,6 +180,7 @@ contract ObscuraAntarcticaDAOProdTest is Test {
         vm.mockCall(PQC, callData, abi.encode(uint256(0))); // 0 = OK
         _mockTransfer(OBS, recipient, 100e18);
 
+        vm.prank(ADMIN);
         dao.executeProposalWithRobotAuth(id, sig);
         assertTrue(dao.getProposal(id).executed);
     }
@@ -215,6 +217,7 @@ contract ObscuraAntarcticaDAOProdTest is Test {
         vm.mockCall(PQC, abi.encodeWithSelector(bytes4(0x524575e3), pkArr, uint256(digest), sigArr), abi.encode(uint256(2)));
 
         vm.expectRevert(ObscuraAntarcticaDAO.InvalidRobotSignature.selector);
+        vm.prank(ADMIN);
         dao.executeProposalWithRobotAuth(id, sig);
     }
 }

@@ -98,6 +98,7 @@ contract PqchotsVerifierBytecodeTest is Test {
 
         // Real verifier rejects -> DAO must revert InvalidRobotSignature (not accept, not silent success)
         vm.expectRevert(ObscuraAntarcticaDAO.InvalidRobotSignature.selector);
+        vm.prank(ADMIN);
         dao.executeProposalWithRobotAuth(id, sig);
         assertFalse(dao.getProposal(id).executed);
     }

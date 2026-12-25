@@ -177,6 +177,7 @@ contract ObscuraAntarcticaDAOTest is Test {
         );
         _mockTransfer(OBS, recipient, 1000e18);
 
+        vm.prank(ADMIN);
         dao.executeProposalWithRobotAuth(proposalId, sig);
 
         ObscuraAntarcticaDAO.Proposal memory p = dao.getProposal(proposalId);
@@ -203,6 +204,7 @@ contract ObscuraAntarcticaDAOTest is Test {
         bytes memory sig1 = abi.encodePacked(d1, pk);
         vm.mockCall(PQC, abi.encodeWithSignature("verify(bytes32,bytes,bytes)", d1, sig1, pk), abi.encode(true));
         _mockTransfer(OBS, recipient, 100e18);
+        vm.prank(ADMIN);
         dao.executeProposalWithRobotAuth(p1, sig1);
 
         // second proposal passes but cannot execute before 2 months
@@ -212,11 +214,13 @@ contract ObscuraAntarcticaDAOTest is Test {
         bytes memory sig2 = abi.encodePacked(d2, pk);
         vm.mockCall(PQC, abi.encodeWithSignature("verify(bytes32,bytes,bytes)", d2, sig2, pk), abi.encode(true));
         vm.expectRevert(ObscuraAntarcticaDAO.RobotAuthTooSoon.selector);
+        vm.prank(ADMIN);
         dao.executeProposalWithRobotAuth(p2, sig2);
 
         // after 60 days it works
         vm.warp(block.timestamp + 60 days);
         _mockTransfer(OBS, recipient, 100e18);
+        vm.prank(ADMIN);
         dao.executeProposalWithRobotAuth(p2, sig2);
     }
 
@@ -289,6 +293,7 @@ contract ObscuraAntarcticaDAOTest is Test {
         bytes memory sig1 = abi.encodePacked(d1, pk);
         vm.mockCall(PQC, abi.encodeWithSignature("verify(bytes32,bytes,bytes)", d1, sig1, pk), abi.encode(true));
         vm.expectRevert(ObscuraAntarcticaDAO.BondingCurveNotReached.selector);
+        vm.prank(ADMIN);
         dao.executeProposalWithRobotAuth(p1, sig1);
     }
 
@@ -300,6 +305,7 @@ contract ObscuraAntarcticaDAOTest is Test {
         _mockObsBalance(address(dao), 1_000_000e18);
         uint256 p1 = _createAndPassProposal(voter1, dao.PROJECT_WARM_OCEAN_WATER(), 100e18);
         vm.expectRevert(ObscuraAntarcticaDAO.RobotNotConfigured.selector);
+        vm.prank(ADMIN);
         dao.executeProposalWithRobotAuth(p1, hex"00");
     }
 
@@ -319,6 +325,7 @@ contract ObscuraAntarcticaDAOTest is Test {
         vm.mockCall(PQC, abi.encodeWithSignature("verify(bytes,bytes,bytes)", abi.encodePacked(d1), badSig, pk), abi.encode(false));
         vm.mockCall(PQC, abi.encodeWithSignature("verify(address,bytes32,bytes,bytes)", address(dao), d1, badSig, pk), abi.encode(false));
         vm.expectRevert(ObscuraAntarcticaDAO.InvalidRobotSignature.selector);
+        vm.prank(ADMIN);
         dao.executeProposalWithRobotAuth(p1, badSig);
     }
 
@@ -338,6 +345,7 @@ contract ObscuraAntarcticaDAOTest is Test {
         bytes memory sig1 = abi.encodePacked(d1, pk);
         vm.mockCall(PQC, abi.encodeWithSignature("verify(bytes32,bytes,bytes)", d1, sig1, pk), abi.encode(true));
         _mockTransfer(OBS, recipient, 100e18);
+        vm.prank(ADMIN);
         dao.executeProposalWithRobotAuth(p1, sig1);
 
         // move past global 2-month window but NOT past project tranche timeout? they are same (60 days)
@@ -351,6 +359,7 @@ contract ObscuraAntarcticaDAOTest is Test {
         bytes memory sig2 = abi.encodePacked(d2, pk);
         vm.mockCall(PQC, abi.encodeWithSignature("verify(bytes32,bytes,bytes)", d2, sig2, pk), abi.encode(true));
         _mockTransfer(OBS, recipient, 100e18);
+        vm.prank(ADMIN);
         dao.executeProposalWithRobotAuth(p2, sig2); // ok: different project, global window passed
 
         // now try project 2 tranche 2 before 60 days since project 2 tranche 1
@@ -362,6 +371,7 @@ contract ObscuraAntarcticaDAOTest is Test {
         bytes memory sig3 = abi.encodePacked(d3, pk);
         vm.mockCall(PQC, abi.encodeWithSignature("verify(bytes32,bytes,bytes)", d3, sig3, pk), abi.encode(true));
         _mockTransfer(OBS, recipient, 100e18);
+        vm.prank(ADMIN);
         dao.executeProposalWithRobotAuth(p3, sig3);
 
         // project 3 first tranche now; try project 3 second tranche after global window but project timeout also 60d - same.
