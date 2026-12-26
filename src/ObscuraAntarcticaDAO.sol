@@ -138,6 +138,12 @@ contract ObscuraAntarcticaDAO {
 
     mapping(uint256 => Project) public projects;
 
+    // Membership (permissionless; NO admin join/issuance)
+    mapping(address => bool) public isMember;
+    mapping(address => uint256) public memberJoinedAt;
+    uint256 public memberCount;
+    mapping(address => mapping(uint256 => bool)) public monthlyLpClaimed;
+
     // Reentrancy guard
     uint256 private _locked = 1;
 
@@ -169,6 +175,9 @@ contract ObscuraAntarcticaDAO {
         bytes32 robotAuthDigest
     );
     event ProjectCompleted(uint256 indexed projectId, uint256 timestamp);
+
+    event MemberJoined(address indexed member, uint256 timestamp);
+    event MonthlyLPClaimed(address indexed member, uint256 indexed epoch, uint256 amount);
 
     // -------------------------------------------------------------------------
     // Errors
@@ -202,6 +211,9 @@ contract ObscuraAntarcticaDAO {
     error TrancheAmountTooLarge();
     error RobotNotConfiguredForRevoke();
     error RescueNotAllowed();
+    error AlreadyMember();
+    error NotMember();
+    error AlreadyClaimedThisEpoch();
 
     // -------------------------------------------------------------------------
     // Modifiers
@@ -437,6 +449,45 @@ contract ObscuraAntarcticaDAO {
 
     function daiVaultBalance() public view returns (uint256) {
         return IERC20(DAI).balanceOf(address(this));
+    }
+
+    // -------------------------------------------------------------------------
+    // Membership (permissionless, no admin join/LP issuance)
+    // -------------------------------------------------------------------------
+
+    /// @notice Permissionless join. No admin. Auto-claims current epoch LP.
+    function joinDAO() external {
+        if (isMember[msg.sender]) revert AlreadyMember();
+        isMember[msg.sender] = true;
+        memberJoinedAt[msg.sender] = block.timestamp;
+        memberCount += 1;
+        emit MemberJoined(msg.sender, block.timestamp);
+        _claimMonthlyLP(msg.sender);
+    }
+
+    /// @notice Permissionless self-claim of 100 LP for the current epoch. No admin.
+    /// @dev LP expires at epoch end (enforced by epoch-keyed usage in lpUsedInEpoch).
+    ///      Any member can self-claim; no admin can issue LP.
+    function claimMonthlyLP() external {
+        if (!isMember[msg.sender]) revert NotMember();
+        _claimMonthlyLP(msg.sender);
+    }
+
+    function _claimMonthlyLP(address account) internal {
+        uint256 epoch = currentEpoch();
+        if (monthlyLpClaimed[account][epoch]) revert AlreadyClaimedThisEpoch();
+        monthlyLpClaimed[account][epoch] = true;
+        emit MonthlyLPClaimed(account, epoch, LP_PER_MONTH);
+    }
+
+    /// @notice View: whether an account has self-claimed LP for the given epoch.
+    function hasClaimedMonthlyLP(address account, uint256 epoch) external view returns (bool) {
+        return monthlyLpClaimed[account][epoch];
+    }
+
+    /// @notice View: membership status.
+    function memberStatus(address account) external view returns (bool) {
+        return isMember[account];
     }
 
     // -------------------------------------------------------------------------
